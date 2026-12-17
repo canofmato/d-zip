@@ -1,0 +1,20 @@
+.main {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  min-height: 100svh;
+  color: #131319;
+  justify-items: center;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.logo {
+  margin: clamp(16px, 5svh, 60px) 0 12px;
+  font-size: clamp(30px, 3.25vw, 46px);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.085em;
+}
+
+.logo span {
+  color: #244bff;
+}
