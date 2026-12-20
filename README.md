@@ -28,3 +28,10 @@ npm run dev
 npm run lint
 npm run build
 ```
+
+## 브랜치와 배포
+
+- 기능 PR은 `develop`을 대상으로 열고, Vercel Preview에서 확인합니다. `develop`의 브랜치 URL에서 머지된 변경 사항을 확인할 수 있습니다.
+- 공개할 때는 `develop`에서 `main`으로 릴리스 PR을 엽니다. `main`에 머지하면 Vercel이 Production에 배포합니다.
+
+GitHub Actions는 `develop`과 `main`을 대상으로 하는 PR과 두 브랜치의 푸시에서 ESLint, 키보드 입력 테스트, 3D 모델 검증, Next.js 빌드(TypeScript 검사 포함)를 실행합니다. `main`에 머지하려면 **Validate and build** 검사를 통과해야 합니다.
