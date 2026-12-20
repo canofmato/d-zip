@@ -19,7 +19,7 @@ type Props = {
 
 function Model({ input, reduced, onStatus }: Props) {
   const group = usePress(input, reduced);
-  const { nodes } = useGLTF('/models/keyboard.glb');
+  const { nodes } = useGLTF(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/models/keyboard.glb`);
   const legendMaterial = useMemo(
     () => new MeshBasicMaterial({ transparent: true, color: '#111018' }),
     []
