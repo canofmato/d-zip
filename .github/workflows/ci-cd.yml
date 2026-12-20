@@ -1,26 +1,23 @@
-name: CI/CD
+name: CI
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-cd-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
     name: Validate and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      pages: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,46 +33,5 @@ jobs:
       - name: Validate keyboard model
         run: python3 modeling/keyboard/verify.py
 
-      - name: Read GitHub Pages configuration
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        id: pages
-        uses: actions/configure-pages@v5
-
-      - name: Build and verify static export
-        env:
-          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outcome == 'skipped' && format('/{0}', github.event.repository.name) || steps.pages.outputs.base_path }}
-        run: |
-          npm run build
-          test -s out/index.html
-          cmp public/models/keyboard.glb out/models/keyboard.glb
-
-      - name: Upload Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: out
-
-  deploy:
-    name: Deploy to GitHub Pages
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Publish site
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-      - name: Verify deployed home and keyboard model
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          curl --fail --silent --show-error --location --retry 8 --retry-all-errors --retry-delay 5 --max-time 15 --output /dev/null "${PAGE_URL%/}/"
-          curl --fail --silent --show-error --location --retry 8 --retry-all-errors --retry-delay 5 --max-time 15 --output "$RUNNER_TEMP/keyboard.glb" "${PAGE_URL%/}/models/keyboard.glb"
-          test "$(head -c 4 "$RUNNER_TEMP/keyboard.glb")" = glTF
+      - name: Build Next.js
+        run: npm run build
