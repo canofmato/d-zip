@@ -28,3 +28,9 @@ npm run dev
 npm run lint
 npm run build
 ```
+
+## GitHub Actions
+
+`develop` 대상 PR과 `develop`에 대한 푸시에서 ESLint, 키보드 입력 테스트, 3D 모델 검증, 정적 빌드(TypeScript 검사 포함)를 실행합니다.
+
+`develop`에 푸시된 커밋이 검사를 통과하면 GitHub Pages에 배포하고, 배포 주소에서 홈과 키보드 모델을 확인합니다. 저장소의 Pages 소스는 **GitHub Actions**이며, `github-pages` 환경은 `develop` 브랜치의 배포를 허용합니다.
