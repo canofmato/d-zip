@@ -29,8 +29,9 @@ npm run lint
 npm run build
 ```
 
-## GitHub Actions
+## 브랜치와 배포
 
-`develop` 대상 PR과 `develop`에 대한 푸시에서 ESLint, 키보드 입력 테스트, 3D 모델 검증, 정적 빌드(TypeScript 검사 포함)를 실행합니다.
+- 기능 PR은 `develop`을 대상으로 열고, Vercel Preview에서 확인합니다. `develop`의 브랜치 URL에서 머지된 변경 사항을 확인할 수 있습니다.
+- 공개할 때는 `develop`에서 `main`으로 릴리스 PR을 엽니다. `main`에 머지하면 Vercel이 Production에 배포합니다.
 
-`develop`에 푸시된 커밋이 검사를 통과하면 GitHub Pages에 배포하고, 배포 주소에서 홈과 키보드 모델을 확인합니다. 저장소의 Pages 소스는 **GitHub Actions**이며, `github-pages` 환경은 `develop` 브랜치의 배포를 허용합니다.
+GitHub Actions는 `develop`과 `main`을 대상으로 하는 PR과 두 브랜치의 푸시에서 ESLint, 키보드 입력 테스트, 3D 모델 검증, Next.js 빌드(TypeScript 검사 포함)를 실행합니다. `main`에 머지하려면 **Validate and build** 검사를 통과해야 합니다.
