@@ -1,8 +1,13 @@
 import json
 import struct
+import sys
+from math import sin, cos, radians, isclose
 from pathlib import Path
 
-data = (Path(__file__).resolve().parents[2] / 'public/models/keyboard.glb').read_bytes()
+crystal = '--crystal' in sys.argv
+model = 'crystal.glb' if crystal else 'keyboard.glb'
+data = (Path(__file__).resolve().parents[2] / 'public/models' / model).read_bytes()
+tilt = radians(5 if crystal else 0)
 assert data[:4] == b'glTF'
 g = json.loads(data[20:20+struct.unpack_from('<I', data, 12)[0]])
 nodes = g['nodes']
@@ -25,21 +30,27 @@ for k in keys:
     assert 'mesh' in key
     primitive = g['meshes'][key['mesh']]['primitives'][0]
     bounds = g['accessors'][primitive['attributes']['POSITION']]
-    assert bounds['max'][1] - bounds['min'][1] >= .58, k
-    assert key['translation'][1] + bounds['min'][1] - .18 >= .155, k
+    assert isclose(bounds['max'][1], .235 if crystal else .3, abs_tol=1e-5), k
+    bottom = bounds['min'][1]*cos(tilt) - bounds['max'][2]*sin(tilt)
+    assert key['translation'][1] + bottom - .18 >= base[1], k
     normals = g['accessors'][primitive['attributes']['NORMAL']]
     for point, normal in zip(positions(bounds), positions(normals)):
-        if point[1] > .2999:
+        if point[1] > bounds['max'][1] - 1e-5:
             assert normal[1] > .99999, (k, normal)
-    top = [abs(x) for x,y,z in positions(bounds) if y > .2999]
-    assert .095 < bounds['max'][0] - max(top) < .12, k
+    top = [abs(x) for x,y,z in positions(bounds) if y > bounds['max'][1] - 1e-5]
+    assert isclose(bounds['max'][0] - max(top), .176 if crystal else .109, abs_tol=.001), k
     # Project the elevated back corners onto the deck along the camera ray.
     x, y, z = key['translation']
-    assert key.get('rotation', [0,0,0,1]) == [0,0,0,1], k
+    rotation = key.get('rotation', [0,0,0,1])
+    expected = [sin(tilt/2), 0, 0, cos(tilt/2)]
+    assert all(isclose(a, b, abs_tol=1e-6) for a,b in zip(rotation, expected)), k
     assert abs(x)+bounds['max'][0] < base[0]-.18, k
-    assert z+bounds['min'][2] - .75*(y+bounds['max'][1]-base[1]) > -base[2]+.15, k
+    if crystal:
+        assert z+bounds['min'][2] - .44*(y+bounds['max'][1]-base[1]) > -base[2]+.15, k
+    else:
+        assert z+bounds['min'][2] - .75*(y+bounds['max'][1]-base[1]) > -base[2]+.15, k
     rows.setdefault(z, set()).add((y, bounds['max'][1], bounds['max'][2]))
-    assert z+bounds['max'][2] < base[2]-.22, k
+    assert z+bounds['max'][2] < base[2]-(.09 if crystal else .22), k
     if k != 'Space':
         assert nodes[key['children'][0]]['translation'][1] > bounds['max'][1] + .005
         assert nodes[key['children'][0]]['name'] == 'Legend_'+k

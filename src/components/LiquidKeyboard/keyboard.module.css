@@ -11,11 +11,23 @@
   cursor: pointer;
 }
 
+.stage[data-status='checking'],
+.stage[data-status='loading'] {
+  cursor: default;
+  touch-action: auto;
+}
+
+/* Keep layout and canvas measurements stable until the first 3D frame. */
+.stage[data-status='loading'] canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .output {
   display: block;
   max-width: 90%;
   height: 1.45em;
-  margin: clamp(8px, 2.5svh, 36px) auto 0;
+  margin: clamp(8px, 2.5svh, 28px) auto 0;
   font-size: clamp(24px, 3vw, 42px);
   line-height: 1.4;
   letter-spacing: -0.045em;
@@ -32,7 +44,7 @@
   width: 2px;
   height: 1em;
   margin-left: 2px;
-  background: #244bff;
+  background: #171717;
   animation: blink 1.1s step-end infinite;
 }
 
