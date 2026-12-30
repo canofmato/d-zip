@@ -5,14 +5,31 @@ from playwright.sync_api import sync_playwright, expect
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page = browser.new_page(viewport={'width': 1280, 'height': 820}, has_touch=True)
-    page.goto(os.getenv('URL', 'http://127.0.0.1:3000'))
+    # Hold the model request to inspect a slow refresh before the first WebGL frame.
+    pending = []
+    page.route('**/crystal.glb', lambda route: pending.append(route), times=1)
+    page.goto(os.getenv('URL', 'http://127.0.0.1:3000'), wait_until='domcontentloaded')
+    stage = page.locator('[data-status]')
+    expect(stage).to_have_attribute('data-status', 'loading', timeout=30000)
+    expect(stage.locator('canvas')).to_have_css('opacity', '0', timeout=30000)
+    expect(stage.locator('button, img')).to_have_count(0)
+    initial = stage.bounding_box()
+    for _ in range(200):
+        if pending:
+            break
+        page.wait_for_timeout(50)
+    assert pending, 'Model request never started'
+    pending.pop().continue_()
     page.wait_for_selector('[data-status=ready]', timeout=30000)
+    expect(stage.locator('canvas')).to_have_css('opacity', '1')
+    assert stage.bounding_box() == initial
     output = page.locator('output')
 
     def press(x, y, touch=False):
         box = page.locator('canvas').bounding_box()
         assert box['x'] >= 0 and box['x'] + box['width'] <= page.viewport_size['width']
-        assert output.bounding_box()['y'] < page.viewport_size['height']
+        text = output.bounding_box()
+        assert box['y'] + box['height'] <= text['y'] < page.viewport_size['height']
         action = page.touchscreen.tap if touch else page.mouse.click
         action(box['x']+x*box['width'], box['y']+y*box['height'])
 
@@ -30,7 +47,7 @@ with sync_playwright() as playwright:
     page.keyboard.up('g')
     page.keyboard.up('h')
     expected = 'qwA \ngh'
-    for w, h in [(820,1180),(390,844),(320,568),(844,390)]:
+    for w, h in [(750,801),(820,1180),(390,844),(320,568),(844,390)]:
         page.set_viewport_size({'width': w, 'height': h})
         page.wait_for_timeout(550)
         press(.12, .21, True)
@@ -39,7 +56,7 @@ with sync_playwright() as playwright:
     page.emulate_media(reduced_motion='reduce')
     page.keyboard.press('x')
     assert output.text_content() == expected+'x'
-    page.route('**/keyboard.glb', lambda route: route.abort())
+    page.route('**/crystal.glb', lambda route: route.abort())
     page.reload()
     page.wait_for_timeout(2000)
     page.locator('button[aria-label=Q]').click()

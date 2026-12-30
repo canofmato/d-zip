@@ -9,7 +9,7 @@ import {
   type ShaderMaterial,
   type Texture,
 } from 'three';
-import { glass, ink, receiverY } from './config';
+import { bodyCornerRadius, glass, ink, receiverY } from './config';
 import type { KeyboardInput } from './input';
 
 export const vertexShader = `
@@ -23,6 +23,7 @@ export const vertexShader = `
 export const fragmentShader = `
   varying vec2 st;
   uniform sampler2D ground;
+  uniform vec4 bodyBounds;
   uniform int count;
   uniform float viewScale;
   uniform vec4 drops[${ink.limit}];
@@ -63,8 +64,11 @@ export const fragmentShader = `
       pigment += colors[i]*density;
     }
     vec3 dye = pigment / max(.0001,total);
-    vec2 margin = (0.5 - abs(st-.5)) * vec2(12.,6.);
-    float mask = smoothstep(.02,.75,min(margin.x,margin.y));
+    // Fade inside the rounded body outline, leaving the outer shadow untouched.
+    const float radius = ${bodyCornerRadius.toFixed(3)};
+    vec2 q = abs(point - bodyBounds.xy) - bodyBounds.zw + radius;
+    float sdf = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - radius;
+    float mask = 1. - smoothstep(-.12, 0., sdf);
     gl_FragColor = vec4(base * mix(vec3(1.), dye, mask*(1.-exp(-2.35*total))),1.);
     #include <colorspace_fragment>
   }
@@ -76,14 +80,24 @@ export function footprint(part: Object3D, eye: Vector3) {
   const origin = part.position.clone();
   const geometry = (part as Mesh).geometry;
   if (!geometry.boundingBox) geometry.computeBoundingBox();
-  origin.y += geometry.boundingBox!.max.y;
+  const normal = new Vector3(0, 1, 0).applyQuaternion(part.quaternion);
+  origin.addScaledVector(normal, geometry.boundingBox!.max.y);
   const incident = origin.clone().sub(eye).normalize();
-  const ray = incident.multiplyScalar(1 / glass.ior);
-  ray.y = -Math.sqrt(1 - ray.x ** 2 - ray.z ** 2);
+  const tangent = incident.addScaledVector(normal, -incident.dot(normal)).divideScalar(glass.ior);
+  const ray = tangent.addScaledVector(normal, -Math.sqrt(1 - tangent.lengthSq()));
   origin.addScaledVector(ray, glass.thickness);
-  // Orthographic rays are parallel across every row.
-  const direction = eye.clone().negate();
+  // Project the refracted point along its own camera ray to the receiver.
+  const direction = origin.clone().sub(eye);
   return origin.addScaledVector(direction, (receiverY - origin.y) / direction.y);
+}
+
+function getBodyBounds(parts: Object3D[]) {
+  const body = parts.find((part) => part.name === 'Keyboard_Body') as Mesh | undefined;
+  const bounds = body?.geometry.boundingBox;
+  if (!body || !bounds) throw new Error('Missing keyboard body bounds');
+  const center = bounds.getCenter(new Vector3()).add(body.position);
+  const size = bounds.getSize(new Vector3());
+  return new Vector4(center.x, center.z, size.x / 2, size.z / 2);
 }
 
 export function usePigment(
@@ -101,13 +115,14 @@ export function usePigment(
       serial: 0,
       uniforms: {
         ground: { value: map },
+        bodyBounds: { value: getBodyBounds(parts) },
         viewScale: { value: camera.position.y / camera.position.length() },
         count: { value: 0 },
         colors: { value: Array.from({ length: ink.limit }, () => new Color()) },
         drops: { value: Array.from({ length: ink.limit }, () => new Vector4()) },
       },
     }),
-    [map, camera]
+    [map, camera, parts]
   );
 
   useEffect(

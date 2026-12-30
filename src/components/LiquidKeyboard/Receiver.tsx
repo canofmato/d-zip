@@ -3,9 +3,9 @@ import { CanvasTexture, Mesh, SRGBColorSpace, type Object3D } from 'three';
 import { useThree } from '@react-three/fiber';
 import { footprint, usePigment, vertexShader, fragmentShader } from './pigment';
 import type { KeyboardInput } from './input';
-import { background, receiverY } from './config';
+import { background, bodyCornerRadius, keyRadius, receiverY } from './config';
 
-// Bake the studio contact shadows and focused light under each footprint
+// Bake the contact shadows under each footprint
 // once. The physical material refracts this receiver and the live ink.
 export function Receiver({
   parts,
@@ -39,34 +39,14 @@ export function Receiver({
         z - d + inset + 0.04,
         2 * (w - inset),
         2 * (d - inset),
-        body ? 0.36 : 0.114
+        body ? bodyCornerRadius : keyRadius - inset
       );
-      ctx.shadowColor = body ? '#41406b48' : '#45406373';
-      ctx.shadowBlur = scale * (body ? 0.22 : 0.155);
+      ctx.shadowColor = body ? '#1717171f' : '#17171716';
+      ctx.shadowBlur = scale * (body ? 0.22 : 0.12);
       ctx.shadowOffsetY = scale * (body ? 0.1 : 0.025);
       ctx.fillStyle = background;
       ctx.fill();
       ctx.shadowBlur = ctx.shadowOffsetY = 0;
-      ctx.save();
-      ctx.clip();
-      if (!body) {
-        for (const side of [-1, 1]) {
-          const light = ctx.createRadialGradient(
-            x + side * w * 0.68,
-            z - 0.27,
-            0,
-            x + side * w * 0.68,
-            z - 0.27,
-            0.44
-          );
-          light.addColorStop(0, '#ffffff');
-          light.addColorStop(0.46, '#aaa6cc31');
-          light.addColorStop(1, '#b0b4d000');
-          ctx.fillStyle = light;
-          ctx.fill();
-        }
-      }
-      ctx.restore();
     }
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;

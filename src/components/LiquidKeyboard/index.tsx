@@ -138,11 +138,11 @@ export default function LiquidKeyboard() {
               onStatus={setStatus}
             />
           )}
-          {status !== 'ready' && fallback}
+          {status === 'failed' && fallback}
         </ModelBoundary>
       </div>
       <Output input={input} />
-      <p className={styles.prompt}>PRESS THE KEYS. MAKE IT MOVE.</p>
+      <p className={styles.prompt}>PRESS ANY KEY</p>
     </section>
   );
 }
